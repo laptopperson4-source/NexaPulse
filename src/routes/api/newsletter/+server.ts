@@ -73,13 +73,12 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   const existing = (await lookup.json()) as Array<{ id: string; status: string }>;
 
   if (existing[0]?.status === 'confirmed') {
-    return json({ message: 'If this address can be subscribed, a confirmation email will be sent.' });
+    return json({ message: 'This address is already subscribed. No further action is needed.' });
   }
 
   const confirmationToken = createToken();
-  const unsubscribeToken = createToken();
   const confirmationHash = await sha256(confirmationToken);
-  const unsubscribeHash = await sha256(unsubscribeToken);
+  const unsubscribeHash = await sha256(createToken());
   const subscriber = {
     email,
     status: 'pending',
