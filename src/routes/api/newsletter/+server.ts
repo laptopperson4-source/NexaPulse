@@ -66,14 +66,21 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 
   const subscribersUrl = `${config.supabaseUrl}/rest/v1/newsletter_subscribers`;
   const lookup = await fetch(
-    `${subscribersUrl}?email=eq.${encodeURIComponent(email)}&select=id,status`,
+    `${subscribersUrl}?email=eq.${encodeURIComponent(email)}&select=id,status,last_confirmation_sent_at`,
     { headers }
   );
   if (!lookup.ok) return json({ message: 'Signup is temporarily unavailable. Try again later.' }, { status: 503 });
-  const existing = (await lookup.json()) as Array<{ id: string; status: string }>;
+  const existing = (await lookup.json()) as Array<{ id: string; status: string; last_confirmation_sent_at: string | null }>;
 
   if (existing[0]?.status === 'confirmed') {
-    return json({ message: 'This address is already subscribed. No further action is needed.' });
+    return json({ message: 'If this address is eligible, a confirmation email will be sent.' });
+  }
+
+  if (existing[0]?.status === 'pending' && existing[0].last_confirmation_sent_at) {
+    const lastSent = new Date(existing[0].last_confirmation_sent_at).getTime();
+    if (Number.isFinite(lastSent) && now.getTime() - lastSent < 5 * 60 * 1000) {
+      return json({ message: 'If this address is eligible, a confirmation email will be sent.' });
+    }
   }
 
   const confirmationToken = createToken();
