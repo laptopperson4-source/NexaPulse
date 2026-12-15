@@ -19,7 +19,7 @@ export const GET: RequestHandler = async ({ url }) => {
 export const POST: RequestHandler = async ({ request, platform }) => {
   const form = await request.formData();
   const token = String(form.get('token') ?? '');
-  if (!token || token.length > 200) return html('Invalid link', 'This unsubscribe link is invalid.', '',);
+  if (!token || token.length > 200) return html('Invalid link', 'This unsubscribe link is invalid.');
   const config = newsletterConfig(platform as NewsletterRuntime | undefined);
   if (!config.supabaseUrl || !config.supabaseServiceKey) return html('Temporarily unavailable', 'Unsubscribe is not configured yet. Please try again later.');
   const tokenHash = await sha256(token);
@@ -27,18 +27,23 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   const response = await fetch(endpoint, {
     method: 'PATCH',
     headers: { ...supabaseHeaders(config.supabaseServiceKey), Prefer: 'return=representation' },
-    body: JSON.stringify({ status: 'unsubscribed', unsubscribe_token_hash: null, unsubscribed_at: new Date().toISOString() })
+    // Keep the token hash: the column is NOT NULL, and status=confirmed prevents reuse.
+    body: JSON.stringify({ status: 'unsubscribed', unsubscribed_at: new Date().toISOString() })
   });
   if (!response.ok) return html('Unsubscribe unavailable', 'We could not update your subscription. Please try again later.');
   const rows = await response.json() as Array<{ email: string }>;
   if (!rows[0]) return html('No action needed', 'This link has already been used, or the address is no longer subscribed.');
 
   if (config.resendApiKey) {
-    await fetch(`https://api.resend.com/contacts/${encodeURIComponent(rows[0].email)}`, {
-      method: 'PATCH',
-      headers: { Authorization: `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ unsubscribed: true })
-    });
+    try {
+      await fetch(`https://api.resend.com/contacts/${encodeURIComponent(rows[0].email)}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unsubscribed: true })
+      });
+    } catch {
+      // Supabase is the subscription source of truth; campaign audience sync can be retried separately.
+    }
   }
   return html('You are unsubscribed', 'Your NexaPulse newsletter subscription has been turned off.');
 };
