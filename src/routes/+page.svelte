@@ -29,10 +29,10 @@
 
 <svelte:head>
   <title>NexaPulse | Independent Digital Software Company</title>
-  <meta name="description" content="NexaPulse is an independent digital software company building applications, developer platforms and software systems with clear purpose." />
+  <meta name="description" content="NexaPulse designs, develops and operates independent software products, applications, developer platforms and software systems." />
   <link rel="canonical" href="https://nexapulse.pro/" />
   <meta property="og:title" content="NexaPulse | Independent Digital Software Company" />
-  <meta property="og:description" content="NexaPulse builds independent digital products, applications and software platforms with clear purpose." />
+  <meta property="og:description" content="NexaPulse designs, develops and operates independent software products, applications and platforms." />
   <meta property="og:url" content="https://nexapulse.pro/" />
   <script type="application/ld+json">
 {
@@ -61,46 +61,43 @@
 </svelte:head>
 
 <section class="home-hero" aria-labelledby="hero-title">
-  <div class="hero-orbit orbit-one"></div>
-  <div class="hero-orbit orbit-two"></div>
   <div class="hero-center">
     <p class="eyebrow">INDEPENDENT DIGITAL SOFTWARE COMPANY</p>
     <h1 id="hero-title" class="wordmark-reveal hero-wordmark">NexaPulse.</h1>
-    <p class="hero-tagline">innovate.connect.elevate</p>
-    <p class="hero-description">We build software products with a clear purpose, considered design and the engineering to support them.</p>
+    <p class="hero-tagline">Software products. Built with purpose.</p>
+    <p class="hero-description">We design, develop and operate applications, developer platforms and software systems. Each product is built for a defined use.</p>
+    <a class="hero-link" href="/projects">Explore our projects <span aria-hidden="true">↗</span></a>
   </div>
-  <div class="hero-bottom"><span>PRODUCTS · PLATFORMS · SOFTWARE</span><span>SCROLL TO EXPLORE ↓</span></div>
+  <div class="hero-bottom"><span>APPLICATIONS · DEVELOPER TOOLS · SOFTWARE SYSTEMS</span><span>SCROLL TO CONTINUE ↓</span></div>
 </section>
 
 <section class="home-intro">
-  <div class="section-marker"><span>01</span><span>THE COMPANY</span></div>
   <div class="intro-layout">
-    <h2>Built around ideas.<br /><em>Made into software.</em></h2>
+    <h2>Independent products.<br /><em>Distinct problems.</em></h2>
     <div class="intro-detail">
-      <a class="text-link" href="/about">About NexaPulse <span aria-hidden="true">↗</span></a>
+      <p>NexaPulse develops software as a collection of independent products. Each has its own purpose, requirements, interface and development path.</p>
+      <a class="text-link" href="/about">About the company <span aria-hidden="true">↗</span></a>
     </div>
   </div>
 </section>
 
 <section class="principles-section">
-  <div class="section-marker"><span>02</span><span>HOW WE WORK</span></div>
-  <div class="principles-heading"><h2>Purpose first.<br /><em>Details matter.</em></h2><p>Good software is more than a working feature. It should be understandable, coherent and built to serve a real use.</p></div>
+  <div class="principles-heading"><h2>How we<br /><em>build.</em></h2><p>Our work covers product engineering, software infrastructure and applied artificial intelligence. The technical choices follow the needs of the product.</p></div>
   <div class="principle-list">
-    <article><span>01</span><div><h3>Clear purpose</h3><p>Every product starts with a defined function and a reason to exist.</p></div></article>
-    <article><span>02</span><div><h3>Independent thinking</h3><p>Products are given their own identity, requirements and direction.</p></div></article>
-    <article><span>03</span><div><h3>Thoughtful execution</h3><p>Design and engineering decisions are made to support the product, not decorate it.</p></div></article>
+    <article><div><h3>Start with the use case</h3><p>We define the problem, intended users and essential functions before deciding how a product should work.</p></div></article>
+    <article><div><h3>Give products room to develop</h3><p>Each project has its own identity and technical direction instead of being forced into one shared interface or platform.</p></div></article>
+    <article><div><h3>Build for real operation</h3><p>We consider usability, reliability and the work required to maintain a product beyond its first release.</p></div></article>
   </div>
 </section>
 
 <section class="contact-close newsletter-close">
-  <div class="section-marker"><span>03</span><span>NEWSLETTER</span></div>
   <div class="contact-close-inner newsletter-inner">
     <div class="newsletter-copy">
-      <h2>Keep up with<br /><em>NexaPulse.</em></h2>
-      <p>Get occasional updates about our projects, products and activities. No noise, just meaningful updates from the team.</p>
+      <h2>News from<br /><em>NexaPulse.</em></h2>
+      <p>Occasional updates on products, project releases and company developments.</p>
     </div>
     <form class="newsletter-form" onsubmit={subscribe}>
-      <label for="newsletter-email">Your email address</label>
+      <label for="newsletter-email">Email address</label>
       <div class="newsletter-controls">
         <input
           id="newsletter-email"
@@ -115,7 +112,7 @@
         />
         <button type="submit" disabled={submitting}>{submitting ? 'Sending…' : 'Subscribe'} <span aria-hidden="true">↗</span></button>
       </div>
-      <p class="newsletter-privacy">You will receive a confirmation email before being added to the list. Unsubscribe at any time.</p>
+      <p class="newsletter-privacy">Confirm your email address to join the list. You can unsubscribe at any time.</p>
       <p class="newsletter-message" aria-live="polite">{message}</p>
     </form>
   </div>
@@ -145,7 +142,7 @@
     margin-bottom: 12px;
     color: #716a6e;
     font-size: 11px;
-    letter-spacing: .08em;
+    letter-spacing: .04em;
   }
   .newsletter-controls {
     display: flex;
