@@ -265,3 +265,99 @@ body::before{
   .footer-socials a{width:28px;height:28px}
   .footer-socials svg{width:21px;height:21px}
 }
+
+
+/* Site-wide editorial cleanup: remove decorative defaults and support narrow screens. */
+html, body {
+  min-width: 320px;
+  width: 100%;
+}
+body {
+  background: var(--paper);
+  background-image: none;
+}
+body::before {
+  display: none;
+}
+.site-header {
+  background: var(--paper);
+  backdrop-filter: none;
+}
+.site-header nav a {
+  letter-spacing: 0;
+}
+.home-hero .hero-orbit {
+  display: none;
+}
+.home-hero {
+  background: var(--paper);
+}
+.hero-center {
+  max-width: 900px;
+}
+.hero-center .eyebrow {
+  letter-spacing: .14em;
+}
+.hero-tagline {
+  letter-spacing: .08em;
+  text-transform: none;
+}
+.hero-description {
+  max-width: 570px;
+}
+.hero-link {
+  margin-top: 28px;
+}
+.section-marker {
+  display: none;
+}
+.principles-heading {
+  margin-top: 52px;
+}
+.principle-list article {
+  grid-template-columns: minmax(0, 1fr);
+}
+.principle-list article > span {
+  display: none;
+}
+.site-footer nav a {
+  letter-spacing: 0;
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .site-header {
+    padding-left: 4%;
+    padding-right: 4%;
+  }
+  .site-header nav {
+    gap: 20px;
+  }
+  .brand {
+    font-size: 24px;
+  }
+  .page-shell,
+  .projects-page {
+    padding-left: 5%;
+    padding-right: 5%;
+  }
+}
+@media (max-width: 760px) {
+  .hero-orbit {
+    display: none !important;
+  }
+  .home-hero {
+    min-height: 560px;
+  }
+  .hero-center h1 {
+    font-size: clamp(62px, 17vw, 76px);
+  }
+  .hero-tagline {
+    white-space: normal;
+    line-height: 1.5;
+  }
+  .hero-bottom span:last-child {
+    display: none;
+  }
+  .principles-heading {
+    margin-top: 36px;
+  }
+}
