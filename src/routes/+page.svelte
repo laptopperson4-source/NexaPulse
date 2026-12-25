@@ -16,12 +16,15 @@
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reducedMotion.matches) return;
 
-    type Particle = { x: number; y: number; vx: number; vy: number; radius: number; phase: number };
+    type Particle = { x: number; y: number; vx: number; vy: number; radius: number; phase: number; alpha: number; wobble: number };
     type Surface = { element: Element; bins: number[]; rect: DOMRect };
 
     const particles: Particle[] = [];
     const surfaces: Surface[] = [];
-    const particleCount = 150;
+    const particleCount = 190;
+    let wind = 5;
+    let windTarget = 5;
+    let windChangeAt = 0;
     let width = 0;
     let height = 0;
     let pixelRatio = 1;
@@ -67,7 +70,7 @@
           surfaces.push(surface);
         }
         surface.rect = element.getBoundingClientRect();
-        const bins = Math.max(8, Math.ceil(surface.rect.width / 7));
+        const bins = Math.max(12, Math.ceil(surface.rect.width / 5));
         if (surface.bins.length !== bins) surface.bins = Array(bins).fill(0);
       }
       for (let i = surfaces.length - 1; i >= 0; i--) {
@@ -79,10 +82,12 @@
       return {
         x: random(0, width),
         y: randomY ? random(-height, height) : random(-80, -10),
-        vx: random(-12, 12),
-        vy: random(65, 125),
-        radius: random(1.8, 3.8),
-        phase: random(0, Math.PI * 2)
+        vx: random(-5, 5),
+        vy: random(28, 78),
+        radius: random(0.8, 2.6),
+        phase: random(0, Math.PI * 2),
+        alpha: random(0.34, 0.82),
+        wobble: random(0.35, 1.25)
       };
     }
 
@@ -99,39 +104,68 @@
       for (const surface of surfaces) {
         const { rect, bins } = surface;
         if (rect.bottom < 0 || rect.top > height || rect.width <= 0) continue;
-        const top = surface.element.matches('.newsletter-controls,.principle-list article,.hero-link,.text-link,.hero-bottom')
-          ? rect.top + 1
-          : rect.top + 1;
-        const maxHeight = surface.element.matches('.hero-wordmark') ? 11 : 7;
-        const active = bins.some((value) => value > 0.2);
-        if (!active) continue;
+        const top = rect.top + 1;
+        const maxHeight = surface.element.matches('.hero-wordmark') ? 9 : 5.5;
 
+        // Smooth neighbouring deposits so the ridge behaves like settled powder,
+        // rather than a row of disconnected square pixels.
+        const smooth = bins.map((value, index) => {
+          const before = bins[Math.max(0, index - 1)];
+          const after = bins[Math.min(bins.length - 1, index + 1)];
+          return Math.min(maxHeight, before * .22 + value * .56 + after * .22);
+        });
+        if (!smooth.some((value) => value > .18)) continue;
+
+        const step = rect.width / (smooth.length - 1);
         settledContext!.beginPath();
-        settledContext!.moveTo(rect.left, top);
-        for (let i = 0; i < bins.length; i++) {
-          const x = rect.left + (i / (bins.length - 1)) * rect.width;
-          const next = bins[Math.min(i + 1, bins.length - 1)];
-          const mound = Math.min(maxHeight, bins[i]);
-          settledContext!.lineTo(x, top - mound);
-          if (i < bins.length - 1) settledContext!.lineTo(x + rect.width / (bins.length - 1) * 0.5, top - Math.max(mound, Math.min(maxHeight, next)));
+        settledContext!.moveTo(rect.left, top + 1);
+        settledContext!.lineTo(rect.left, top - smooth[0]);
+        for (let i = 1; i < smooth.length; i++) {
+          const x = rect.left + i * step;
+          const previousX = rect.left + (i - 1) * step;
+          const midX = (previousX + x) / 2;
+          const midY = top - (smooth[i - 1] + smooth[i]) / 2;
+          settledContext!.quadraticCurveTo(previousX, top - smooth[i - 1], midX, midY);
         }
+        settledContext!.lineTo(rect.right, top - smooth[smooth.length - 1] * .7);
         settledContext!.lineTo(rect.right, top + 1);
-        settledContext!.lineTo(rect.left, top + 1);
         settledContext!.closePath();
-        settledContext!.fillStyle = 'rgba(255,255,255,.96)';
-        settledContext!.shadowColor = 'rgba(70,65,68,.13)';
-        settledContext!.shadowBlur = 3;
+
+        const gradient = settledContext!.createLinearGradient(0, top - maxHeight, 0, top + 2);
+        gradient.addColorStop(0, 'rgba(255,255,255,.98)');
+        gradient.addColorStop(.65, 'rgba(250,250,250,.96)');
+        gradient.addColorStop(1, 'rgba(226,225,226,.82)');
+        settledContext!.fillStyle = gradient;
+        settledContext!.shadowColor = 'rgba(55,48,51,.12)';
+        settledContext!.shadowBlur = 2.5;
         settledContext!.shadowOffsetY = 1;
         settledContext!.fill();
         settledContext!.shadowColor = 'transparent';
         settledContext!.shadowBlur = 0;
+        settledContext!.shadowOffsetY = 0;
+
+        // A faint highlight gives the ridge a soft, rounded snow surface.
+        settledContext!.beginPath();
+        settledContext!.moveTo(rect.left, top - smooth[0] * .72);
+        for (let i = 1; i < smooth.length; i++) {
+          const x = rect.left + i * step;
+          settledContext!.lineTo(x, top - smooth[i] * .72);
+        }
+        settledContext!.strokeStyle = 'rgba(255,255,255,.72)';
+        settledContext!.lineWidth = 1;
+        settledContext!.stroke();
       }
     }
 
     function animate(time: number) {
       const delta = Math.min((time - (previousTime || time)) / 1000, 0.04);
       previousTime = time;
-      frame++;
+
+      if (time > windChangeAt) {
+        windTarget = random(-9, 12);
+        windChangeAt = time + random(5000, 11000);
+      }
+      wind += (windTarget - wind) * delta * .035;
 
       if (time - lastSurfaceScan > 700) {
         scanSurfaces();
@@ -140,8 +174,9 @@
 
       fallingContext!.clearRect(0, 0, width, height);
       for (const particle of particles) {
-        particle.phase += delta * 1.7;
-        particle.x += (particle.vx + Math.sin(particle.phase) * 10) * delta;
+        particle.phase += delta * particle.wobble;
+        particle.vx += (wind - particle.vx) * delta * .12;
+        particle.x += (particle.vx + Math.sin(particle.phase) * 3.2) * delta;
         particle.y += particle.vy * delta;
 
         let landed = false;
@@ -150,32 +185,39 @@
           const landingY = rect.top + 1;
           if (particle.x >= rect.left && particle.x <= rect.right &&
               particle.y + particle.radius >= landingY &&
-              particle.y - particle.radius <= landingY + 3 &&
+              particle.y - particle.radius <= landingY + 2 &&
               rect.top > -10 && rect.top < height) {
             const index = Math.min(surface.bins.length - 1, Math.max(0,
               Math.floor(((particle.x - rect.left) / Math.max(1, rect.width)) * surface.bins.length)));
-            surface.bins[index] = Math.min(12, surface.bins[index] + random(.25, .7));
+            surface.bins[index] = Math.min(9, surface.bins[index] + random(.08, .2));
             landed = true;
             break;
           }
         }
 
-        if (landed || particle.y > height + 12 || particle.x < -10 || particle.x > width + 10) {
+        if (landed || particle.y > height + 12 || particle.x < -16 || particle.x > width + 16) {
           Object.assign(particle, makeParticle());
           continue;
         }
 
         if (!isOverContent(particle.x, particle.y)) {
+          const depthScale = .72 + (particle.radius / 2.6) * .45;
           fallingContext!.beginPath();
-          fallingContext!.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
-          fallingContext!.fillStyle = 'rgba(255,255,255,.96)';
-          fallingContext!.shadowColor = 'rgba(120,115,118,.14)';
-          fallingContext!.shadowBlur = 2;
+          fallingContext!.arc(particle.x, particle.y, particle.radius * depthScale, 0, Math.PI * 2);
+          fallingContext!.fillStyle = `rgba(255,255,255,${particle.alpha})`;
+          fallingContext!.shadowColor = 'rgba(255,255,255,.38)';
+          fallingContext!.shadowBlur = particle.radius > 1.8 ? 2.5 : 1;
           fallingContext!.fill();
           fallingContext!.shadowBlur = 0;
         }
       }
 
+      // Powder slowly settles and spreads into a continuous, softly rounded ridge.
+      for (const surface of surfaces) {
+        for (let i = 0; i < surface.bins.length; i++) {
+          surface.bins[i] *= .9995;
+        }
+      }
       drawSettledSnow();
       animationId = requestAnimationFrame(animate);
     }
