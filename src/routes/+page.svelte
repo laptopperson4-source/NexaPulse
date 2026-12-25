@@ -74,12 +74,7 @@
   {#each snowflakes as flake (flake.id)}
     <span
       class="snowflake"
-      style:left="{flake.left}%"
-      style:--fall-delay="-{flake.delay}s"
-      style:--fall-duration="{flake.duration}s"
-      style:--snow-size="{flake.size}px"
-      style:--snow-drift="{flake.drift}px"
-      style:--snow-opacity="{flake.opacity}"
+      style={`left: ${flake.left}%; --fall-delay: -${flake.delay}s; --fall-duration: ${flake.duration}s; --snow-size: ${flake.size}px; --snow-drift: ${flake.drift}px; --snow-opacity: ${flake.opacity};`}
     ></span>
   {/each}
 </div>
