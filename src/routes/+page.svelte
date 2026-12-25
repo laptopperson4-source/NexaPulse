@@ -165,6 +165,11 @@
     45% { opacity: 1; }
     100% { transform: translate3d(var(--snow-drift), 32vh, 0) scale(1.8); opacity: 0; }
   }
+  .home-intro h2,
+  .principles-heading h2,
+  .newsletter-copy h2 {
+    position: relative;
+  }
   .hero-wordmark {
     position: relative;
     transform: perspective(900px) rotateX(2deg);
