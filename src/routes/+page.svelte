@@ -16,14 +16,14 @@
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reducedMotion.matches) return;
 
-    type Particle = { x: number; y: number; vx: number; vy: number; radius: number; phase: number; alpha: number; wobble: number };
+    type Particle = { x: number; y: number; vx: number; vy: number; radius: number; phase: number; alpha: number; wobble: number; rotation: number; spin: number };
     type Surface = { element: Element; bins: number[]; rect: DOMRect };
 
     const particles: Particle[] = [];
     const surfaces: Surface[] = [];
     const particleCount = 190;
-    let wind = 5;
-    let windTarget = 5;
+    let wind = 0;
+    let windTarget = 0;
     let windChangeAt = 0;
     let width = 0;
     let height = 0;
@@ -82,12 +82,14 @@
       return {
         x: random(0, width),
         y: randomY ? random(-height, height) : random(-80, -10),
-        vx: random(-5, 5),
-        vy: random(28, 78),
-        radius: random(0.8, 2.6),
+        vx: random(-1.8, 1.8),
+        vy: random(18, 43),
+        radius: random(1.5, 3.1),
         phase: random(0, Math.PI * 2),
-        alpha: random(0.34, 0.82),
-        wobble: random(0.35, 1.25)
+        alpha: random(0.42, 0.86),
+        wobble: random(0.22, 0.62),
+        rotation: random(0, Math.PI * 2),
+        spin: random(-0.22, 0.22)
       };
     }
 
@@ -162,10 +164,10 @@
       previousTime = time;
 
       if (time > windChangeAt) {
-        windTarget = random(-9, 12);
-        windChangeAt = time + random(5000, 11000);
+        windTarget = random(-2.2, 2.2);
+        windChangeAt = time + random(9000, 16000);
       }
-      wind += (windTarget - wind) * delta * .035;
+      wind += (windTarget - wind) * delta * .012;
 
       if (time - lastSurfaceScan > 700) {
         scanSurfaces();
@@ -175,8 +177,9 @@
       fallingContext!.clearRect(0, 0, width, height);
       for (const particle of particles) {
         particle.phase += delta * particle.wobble;
-        particle.vx += (wind - particle.vx) * delta * .12;
-        particle.x += (particle.vx + Math.sin(particle.phase) * 3.2) * delta;
+        particle.rotation += particle.spin * delta;
+        particle.vx += (wind - particle.vx) * delta * .035;
+        particle.x += (particle.vx + Math.sin(particle.phase) * 1.15) * delta;
         particle.y += particle.vy * delta;
 
         let landed = false;
@@ -201,13 +204,41 @@
         }
 
         if (!isOverContent(particle.x, particle.y)) {
-          const depthScale = .72 + (particle.radius / 2.6) * .45;
-          fallingContext!.beginPath();
-          fallingContext!.arc(particle.x, particle.y, particle.radius * depthScale, 0, Math.PI * 2);
-          fallingContext!.fillStyle = `rgba(255,255,255,${particle.alpha})`;
-          fallingContext!.shadowColor = 'rgba(255,255,255,.38)';
-          fallingContext!.shadowBlur = particle.radius > 1.8 ? 2.5 : 1;
-          fallingContext!.fill();
+          // Draw a delicate six-armed crystal instead of a solid circular particle.
+          // Smaller flakes stay understated; larger ones show short split branches.
+          const radius = particle.radius;
+          fallingContext!.save();
+          fallingContext!.translate(particle.x, particle.y);
+          fallingContext!.rotate(particle.rotation);
+          fallingContext!.lineCap = 'round';
+          fallingContext!.lineJoin = 'round';
+          fallingContext!.strokeStyle = `rgba(255,255,255,${particle.alpha})`;
+          fallingContext!.lineWidth = Math.max(.55, radius * .28);
+          fallingContext!.shadowColor = 'rgba(255,255,255,.35)';
+          fallingContext!.shadowBlur = radius > 2.2 ? 2 : .8;
+          for (let arm = 0; arm < 6; arm++) {
+            const angle = arm * Math.PI / 3;
+            const dx = Math.cos(angle);
+            const dy = Math.sin(angle);
+            fallingContext!.beginPath();
+            fallingContext!.moveTo(-dx * radius * .12, -dy * radius * .12);
+            fallingContext!.lineTo(dx * radius, dy * radius);
+            if (radius > 2) {
+              for (const distance of [.48, .72]) {
+                const bx = dx * radius * distance;
+                const by = dy * radius * distance;
+                const branch = radius * .25;
+                const sideA = angle + Math.PI * .72;
+                const sideB = angle - Math.PI * .72;
+                fallingContext!.moveTo(bx, by);
+                fallingContext!.lineTo(bx + Math.cos(sideA) * branch, by + Math.sin(sideA) * branch);
+                fallingContext!.moveTo(bx, by);
+                fallingContext!.lineTo(bx + Math.cos(sideB) * branch, by + Math.sin(sideB) * branch);
+              }
+            }
+            fallingContext!.stroke();
+          }
+          fallingContext!.restore();
           fallingContext!.shadowBlur = 0;
         }
       }
