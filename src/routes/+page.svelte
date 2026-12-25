@@ -2,13 +2,20 @@
   let email = '';
   let message = '';
   let submitting = false;
+  let snowBurst = false;
+
+  function disperseSnow() {
+    if (snowBurst) return;
+    snowBurst = true;
+    setTimeout(() => { snowBurst = false; }, 750);
+  }
 
   const snowflakes = Array.from({ length: 42 }, (_, i) => ({
     id: i,
     left: (i * 37 + 11) % 100,
     delay: ((i * 13) % 180) / 10,
-    duration: 7 + ((i * 7) % 70) / 10,
-    size: 2 + (i % 4) * 0.0 + ((i * 3) % 3),
+    duration: 5 + ((i * 7) % 50) / 10,
+    size: 4 + ((i * 3) % 4),
     drift: ((i * 17) % 121) - 60,
     opacity: 0.68 + ((i * 11) % 30) / 100
   }));
@@ -70,10 +77,11 @@
 </script>
 </svelte:head>
 
-<div class="holiday-snow" aria-hidden="true">
+<div class:burst={snowBurst} class="holiday-snow" aria-hidden="true">
   {#each snowflakes as flake (flake.id)}
     <span
       class="snowflake"
+      onclick={disperseSnow}
       style={`left: ${flake.left}%; --fall-delay: -${flake.delay}s; --fall-duration: ${flake.duration}s; --snow-size: ${flake.size}px; --snow-drift: ${flake.drift}px; --snow-opacity: ${flake.opacity};`}
     ></span>
   {/each}
@@ -143,6 +151,63 @@
     inset: 0;
     z-index: 4;
     overflow: hidden;
+    pointer-events: none;
+  }
+  .snowflake {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .holiday-snow.burst .snowflake {
+    animation: snow-burst .75s ease-out both;
+  }
+  @keyframes snow-burst {
+    0% { transform: translate3d(0, 0, 0) scale(1); opacity: var(--snow-opacity); }
+    45% { opacity: 1; }
+    100% { transform: translate3d(var(--snow-drift), 32vh, 0) scale(1.8); opacity: 0; }
+  }
+  .hero-wordmark {
+    position: relative;
+    transform: perspective(900px) rotateX(2deg);
+    transform-style: preserve-3d;
+    text-shadow:
+      0 1px 0 rgba(255,255,255,.8),
+      0 2px 0 rgba(35,31,33,.12),
+      0 3px 0 rgba(35,31,33,.10),
+      0 7px 12px rgba(35,31,33,.13);
+  }
+  .hero-wordmark::after,
+  .home-intro h2::after,
+  .principles-heading h2::after,
+  .newsletter-copy h2::after {
+    content: "";
+    position: absolute;
+    left: 2%;
+    right: 4%;
+    top: -5px;
+    height: 6px;
+    border-radius: 50% 45% 35% 30%;
+    background:
+      radial-gradient(ellipse at 12% 100%, #fff 0 42%, transparent 46%),
+      radial-gradient(ellipse at 48% 100%, #fff 0 48%, transparent 52%),
+      radial-gradient(ellipse at 83% 100%, #fff 0 43%, transparent 48%),
+      linear-gradient(#fff, #e9e7e8);
+    filter: drop-shadow(0 1px 1px rgba(40,35,37,.14));
+    pointer-events: none;
+  }
+  .hero-wordmark::after { top: -7px; height: 9px; }
+  .principle-list article {
+    position: relative;
+  }
+  .principle-list article::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: min(42%, 260px);
+    height: 4px;
+    border-radius: 50%;
+    background: linear-gradient(90deg, #fff, rgba(255,255,255,.55), transparent);
+    filter: drop-shadow(0 1px 1px rgba(40,35,37,.12));
     pointer-events: none;
   }
   .snowflake {
