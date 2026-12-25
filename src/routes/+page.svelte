@@ -1,24 +1,196 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+
   let email = '';
   let message = '';
   let submitting = false;
-  let snowBurst = false;
 
-  function disperseSnow() {
-    if (snowBurst) return;
-    snowBurst = true;
-    setTimeout(() => { snowBurst = false; }, 750);
-  }
+  let fallingCanvas: HTMLCanvasElement;
+  let settledCanvas: HTMLCanvasElement;
 
-  const snowflakes = Array.from({ length: 42 }, (_, i) => ({
-    id: i,
-    left: (i * 37 + 11) % 100,
-    delay: ((i * 13) % 180) / 10,
-    duration: 5 + ((i * 7) % 50) / 10,
-    size: 4 + ((i * 3) % 4),
-    drift: ((i * 17) % 121) - 60,
-    opacity: 0.68 + ((i * 11) % 30) / 100
-  }));
+  onMount(() => {
+    const fallingContext = fallingCanvas.getContext('2d');
+    const settledContext = settledCanvas.getContext('2d');
+    if (!fallingContext || !settledContext) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reducedMotion.matches) return;
+
+    type Particle = { x: number; y: number; vx: number; vy: number; radius: number; phase: number };
+    type Surface = { element: Element; bins: number[]; rect: DOMRect };
+
+    const particles: Particle[] = [];
+    const surfaces: Surface[] = [];
+    const particleCount = 150;
+    let width = 0;
+    let height = 0;
+    let pixelRatio = 1;
+    let frame = 0;
+    let lastSurfaceScan = 0;
+    let animationId = 0;
+    let previousTime = 0;
+
+    const random = (min: number, max: number) => min + Math.random() * (max - min);
+
+    function resize() {
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      for (const canvas of [fallingCanvas, settledCanvas]) {
+        canvas.width = Math.round(width * pixelRatio);
+        canvas.height = Math.round(height * pixelRatio);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+      }
+      fallingContext!.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      settledContext!.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      scanSurfaces();
+    }
+
+    function scanSurfaces() {
+      const selectors = [
+        '.hero-wordmark',
+        '.home-intro h2',
+        '.principles-heading h2',
+        '.principle-list article',
+        '.newsletter-copy h2',
+        '.newsletter-controls',
+        '.hero-link',
+        '.text-link',
+        '.hero-bottom'
+      ];
+      const elements = Array.from(document.querySelectorAll(selectors.join(',')));
+      for (const element of elements) {
+        let surface = surfaces.find((item) => item.element === element);
+        if (!surface) {
+          surface = { element, bins: [], rect: element.getBoundingClientRect() };
+          surfaces.push(surface);
+        }
+        surface.rect = element.getBoundingClientRect();
+        const bins = Math.max(8, Math.ceil(surface.rect.width / 7));
+        if (surface.bins.length !== bins) surface.bins = Array(bins).fill(0);
+      }
+      for (let i = surfaces.length - 1; i >= 0; i--) {
+        if (!surfaces[i].element.isConnected) surfaces.splice(i, 1);
+      }
+    }
+
+    function makeParticle(randomY = false): Particle {
+      return {
+        x: random(0, width),
+        y: randomY ? random(-height, height) : random(-80, -10),
+        vx: random(-12, 12),
+        vy: random(65, 125),
+        radius: random(1.8, 3.8),
+        phase: random(0, Math.PI * 2)
+      };
+    }
+
+    for (let i = 0; i < particleCount; i++) particles.push(makeParticle(true));
+
+    function isOverContent(x: number, y: number) {
+      const element = document.elementFromPoint(x, y);
+      if (!element) return false;
+      return !!element.closest('h1,h2,h3,p,a,button,input,label,.principle-list article,.newsletter-controls');
+    }
+
+    function drawSettledSnow() {
+      settledContext!.clearRect(0, 0, width, height);
+      for (const surface of surfaces) {
+        const { rect, bins } = surface;
+        if (rect.bottom < 0 || rect.top > height || rect.width <= 0) continue;
+        const top = surface.element.matches('.newsletter-controls,.principle-list article,.hero-link,.text-link,.hero-bottom')
+          ? rect.top + 1
+          : rect.top + 1;
+        const maxHeight = surface.element.matches('.hero-wordmark') ? 11 : 7;
+        const active = bins.some((value) => value > 0.2);
+        if (!active) continue;
+
+        settledContext!.beginPath();
+        settledContext!.moveTo(rect.left, top);
+        for (let i = 0; i < bins.length; i++) {
+          const x = rect.left + (i / (bins.length - 1)) * rect.width;
+          const next = bins[Math.min(i + 1, bins.length - 1)];
+          const mound = Math.min(maxHeight, bins[i]);
+          settledContext!.lineTo(x, top - mound);
+          if (i < bins.length - 1) settledContext!.lineTo(x + rect.width / (bins.length - 1) * 0.5, top - Math.max(mound, Math.min(maxHeight, next)));
+        }
+        settledContext!.lineTo(rect.right, top + 1);
+        settledContext!.lineTo(rect.left, top + 1);
+        settledContext!.closePath();
+        settledContext!.fillStyle = 'rgba(255,255,255,.96)';
+        settledContext!.shadowColor = 'rgba(70,65,68,.13)';
+        settledContext!.shadowBlur = 3;
+        settledContext!.shadowOffsetY = 1;
+        settledContext!.fill();
+        settledContext!.shadowColor = 'transparent';
+        settledContext!.shadowBlur = 0;
+      }
+    }
+
+    function animate(time: number) {
+      const delta = Math.min((time - (previousTime || time)) / 1000, 0.04);
+      previousTime = time;
+      frame++;
+
+      if (time - lastSurfaceScan > 700) {
+        scanSurfaces();
+        lastSurfaceScan = time;
+      }
+
+      fallingContext!.clearRect(0, 0, width, height);
+      for (const particle of particles) {
+        particle.phase += delta * 1.7;
+        particle.x += (particle.vx + Math.sin(particle.phase) * 10) * delta;
+        particle.y += particle.vy * delta;
+
+        let landed = false;
+        for (const surface of surfaces) {
+          const rect = surface.rect;
+          const landingY = rect.top + 1;
+          if (particle.x >= rect.left && particle.x <= rect.right &&
+              particle.y + particle.radius >= landingY &&
+              particle.y - particle.radius <= landingY + 3 &&
+              rect.top > -10 && rect.top < height) {
+            const index = Math.min(surface.bins.length - 1, Math.max(0,
+              Math.floor(((particle.x - rect.left) / Math.max(1, rect.width)) * surface.bins.length)));
+            surface.bins[index] = Math.min(12, surface.bins[index] + random(.25, .7));
+            landed = true;
+            break;
+          }
+        }
+
+        if (landed || particle.y > height + 12 || particle.x < -10 || particle.x > width + 10) {
+          Object.assign(particle, makeParticle());
+          continue;
+        }
+
+        if (!isOverContent(particle.x, particle.y)) {
+          fallingContext!.beginPath();
+          fallingContext!.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+          fallingContext!.fillStyle = 'rgba(255,255,255,.96)';
+          fallingContext!.shadowColor = 'rgba(120,115,118,.14)';
+          fallingContext!.shadowBlur = 2;
+          fallingContext!.fill();
+          fallingContext!.shadowBlur = 0;
+        }
+      }
+
+      drawSettledSnow();
+      animationId = requestAnimationFrame(animate);
+    }
+
+    resize();
+    animationId = requestAnimationFrame(animate);
+    window.addEventListener('resize', resize);
+    window.addEventListener('scroll', scanSurfaces, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(animationId);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', scanSurfaces);
+    };
+  });
 
   async function subscribe(event: SubmitEvent) {
     event.preventDefault();
@@ -77,15 +249,8 @@
 </script>
 </svelte:head>
 
-<div class:burst={snowBurst} class="holiday-snow" aria-hidden="true">
-  {#each snowflakes as flake (flake.id)}
-    <span
-      class="snowflake"
-      onclick={disperseSnow}
-      style={`left: ${flake.left}%; --fall-delay: -${flake.delay}s; --fall-duration: ${flake.duration}s; --snow-size: ${flake.size}px; --snow-drift: ${flake.drift}px; --snow-opacity: ${flake.opacity};`}
-    ></span>
-  {/each}
-</div>
+<canvas class="snowfall-layer" bind:this={fallingCanvas} aria-hidden="true"></canvas>
+<canvas class="snow-settled-layer" bind:this={settledCanvas} aria-hidden="true"></canvas>
 
 <section class="home-hero" aria-labelledby="hero-title">
   <div class="hero-center">
@@ -146,29 +311,19 @@
 </section>
 
 <style>
-  .holiday-snow {
+  .snowfall-layer,
+  .snow-settled-layer {
     position: fixed;
     inset: 0;
-    z-index: 4;
-    overflow: hidden;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
   }
-  .snowflake {
-    cursor: pointer;
-    pointer-events: auto;
+  .snowfall-layer {
+    z-index: 4;
   }
-  .holiday-snow.burst .snowflake {
-    animation: snow-burst .75s ease-out both;
-  }
-  @keyframes snow-burst {
-    0% { transform: translate3d(0, 0, 0) scale(1); opacity: var(--snow-opacity); }
-    45% { opacity: 1; }
-    100% { transform: translate3d(var(--snow-drift), 32vh, 0) scale(1.8); opacity: 0; }
-  }
-  .home-intro h2,
-  .principles-heading h2,
-  .newsletter-copy h2 {
-    position: relative;
+  .snow-settled-layer {
+    z-index: 6;
   }
   .hero-wordmark {
     position: relative;
@@ -180,59 +335,9 @@
       0 3px 0 rgba(35,31,33,.10),
       0 7px 12px rgba(35,31,33,.13);
   }
-  .hero-wordmark::after,
-  .home-intro h2::after,
-  .principles-heading h2::after,
-  .newsletter-copy h2::after {
-    content: "";
-    position: absolute;
-    left: 2%;
-    right: 4%;
-    top: -5px;
-    height: 6px;
-    border-radius: 50% 45% 35% 30%;
-    background:
-      radial-gradient(ellipse at 12% 100%, #fff 0 42%, transparent 46%),
-      radial-gradient(ellipse at 48% 100%, #fff 0 48%, transparent 52%),
-      radial-gradient(ellipse at 83% 100%, #fff 0 43%, transparent 48%),
-      linear-gradient(#fff, #e9e7e8);
-    filter: drop-shadow(0 1px 1px rgba(40,35,37,.14));
-    pointer-events: none;
-  }
-  .hero-wordmark::after { top: -7px; height: 9px; }
-  .principle-list article {
-    position: relative;
-  }
-  .principle-list article::before {
-    content: "";
-    position: absolute;
-    top: -3px;
-    left: 0;
-    width: min(42%, 260px);
-    height: 4px;
-    border-radius: 50%;
-    background: linear-gradient(90deg, #fff, rgba(255,255,255,.55), transparent);
-    filter: drop-shadow(0 1px 1px rgba(40,35,37,.12));
-    pointer-events: none;
-  }
-  .snowflake {
-    position: absolute;
-    top: -12px;
-    left: 0;
-    width: calc(var(--snow-size) * 1.015);
-    height: calc(var(--snow-size) * 1.015);
-    border-radius: 50%;
-    background: #fff;
-    opacity: var(--snow-opacity);
-    animation: snowfall var(--fall-duration) linear var(--fall-delay) infinite;
-    will-change: transform;
-  }
-  @keyframes snowfall {
-    from { transform: translate3d(0, -2vh, 0); }
-    to { transform: translate3d(var(--snow-drift), 110vh, 0); }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .holiday-snow { display: none; }
+    .snowfall-layer,
+    .snow-settled-layer { display: none; }
   }
 
   .newsletter-inner {
