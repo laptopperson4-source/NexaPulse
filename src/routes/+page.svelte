@@ -7,10 +7,10 @@
     id: i,
     left: (i * 37 + 11) % 100,
     delay: ((i * 13) % 180) / 10,
-    duration: 13 + ((i * 7) % 130) / 10,
+    duration: 7 + ((i * 7) % 70) / 10,
     size: 2 + (i % 4) * 0.0 + ((i * 3) % 3),
     drift: ((i * 17) % 121) - 60,
-    opacity: 0.24 + ((i * 11) % 45) / 100
+    opacity: 0.68 + ((i * 11) % 30) / 100
   }));
 
   async function subscribe(event: SubmitEvent) {
@@ -149,10 +149,10 @@
     position: absolute;
     top: -12px;
     left: 0;
-    width: var(--snow-size);
-    height: var(--snow-size);
+    width: calc(var(--snow-size) * 1.015);
+    height: calc(var(--snow-size) * 1.015);
     border-radius: 50%;
-    background: #aaa3a5;
+    background: #fff;
     opacity: var(--snow-opacity);
     animation: snowfall var(--fall-duration) linear var(--fall-delay) infinite;
     will-change: transform;
