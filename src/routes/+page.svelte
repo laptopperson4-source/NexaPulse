@@ -3,6 +3,16 @@
   let message = '';
   let submitting = false;
 
+  const snowflakes = Array.from({ length: 42 }, (_, i) => ({
+    id: i,
+    left: (i * 37 + 11) % 100,
+    delay: ((i * 13) % 180) / 10,
+    duration: 13 + ((i * 7) % 130) / 10,
+    size: 2 + (i % 4) * 0.0 + ((i * 3) % 3),
+    drift: ((i * 17) % 121) - 60,
+    opacity: 0.24 + ((i * 11) % 45) / 100
+  }));
+
   async function subscribe(event: SubmitEvent) {
     event.preventDefault();
     if (submitting) return;
@@ -59,6 +69,20 @@
 }
 </script>
 </svelte:head>
+
+<div class="holiday-snow" aria-hidden="true">
+  {#each snowflakes as flake (flake.id)}
+    <span
+      class="snowflake"
+      style:left="{flake.left}%"
+      style:--fall-delay="-{flake.delay}s"
+      style:--fall-duration="{flake.duration}s"
+      style:--snow-size="{flake.size}px"
+      style:--snow-drift="{flake.drift}px"
+      style:--snow-opacity="{flake.opacity}"
+    ></span>
+  {/each}
+</div>
 
 <section class="home-hero" aria-labelledby="hero-title">
   <div class="hero-center">
@@ -119,6 +143,33 @@
 </section>
 
 <style>
+  .holiday-snow {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .snowflake {
+    position: absolute;
+    top: -12px;
+    left: 0;
+    width: var(--snow-size);
+    height: var(--snow-size);
+    border-radius: 50%;
+    background: #aaa3a5;
+    opacity: var(--snow-opacity);
+    animation: snowfall var(--fall-duration) linear var(--fall-delay) infinite;
+    will-change: transform;
+  }
+  @keyframes snowfall {
+    from { transform: translate3d(0, -2vh, 0); }
+    to { transform: translate3d(var(--snow-drift), 110vh, 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .holiday-snow { display: none; }
+  }
+
   .newsletter-inner {
     align-items: end;
     gap: 9%;
